@@ -1,0 +1,186 @@
+{
+  "id": "szCsPropEst00002",
+  "name": "CS-P · Proposal · 2 Estimator (rate card in code + AI scope)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Sub-workflow 2 · Estimator\n**All numbers come from code**: a sample rate card gives hours per category and size, then discovery, QA (15%), project management (10%), deployment, contingency (10% + 2% per large feature, max 20%) and the rush multiplier. Totals are rounded, the phase plan and payment milestones are calculated, and the deadline is checked.\n\nThe free LLM only writes deliverables per line, risks with mitigations, assumptions and out-of-scope items. Any price it writes is stripped.",
+        "height": 240,
+        "width": 440,
+        "color": 5
+      },
+      "id": "28db818a-4bab-54a6-b946-5b82da06b9e3",
+      "name": "Note 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "80afd2d2-3171-5557-b644-4155afa6d7db",
+      "name": "Called by parent workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#fff;border:1px solid #e6ebf3;border-radius:18px;padding:18px 20px;margin:14px 0;text-align:left;box-shadow:0 12px 32px -20px rgba(16,40,90,.28);color:#2b3a52;line-height:1.55\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 8px;font-size:16.5px;font-weight:700;letter-spacing:-.01em;color:#0f1b2d;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:7px 0;text-align:left;line-height:1.6;color:#2b3a52\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:8px 0 8px 20px;line-height:1.6;color:#2b3a52\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:5px 12px;border-radius:999px;background:' + c + ';color:#fff;font-size:12.5px;font-weight:650;letter-spacing:.01em;box-shadow:0 6px 16px -8px ' + c + '\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;border-collapse:collapse;font-size:14.5px;text-align:left;margin-top:8px\">' + rows.map(r => '<tr><td style=\"color:#5b6b80;padding:9px 12px 9px 0;vertical-align:top;border-top:1px solid #eef2f7;width:38%\">' + esc(r[0]) + '</td><td style=\"padding:9px 0;border-top:1px solid #eef2f7;color:#0f1b2d;font-weight:600\">' + esc(r[1]) + '</td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto;border:1px solid #e6ebf3;border-radius:14px;margin-top:8px\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13.5px;text-align:left\"><tr style=\"background:#f3f6fb\">' + head.map(h => '<th style=\"padding:10px 12px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#5b6b80;font-weight:650\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:10px 12px;border-top:1px solid #eef2f7;vertical-align:top;color:#0f1b2d\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:22px 0 6px;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,#fffaf0,#fff6e0);border:1px solid #f3d995;font-size:13px;text-align:left;line-height:1.6;color:#6b4e00\"><b style=\"display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#b26a00;margin-bottom:4px\">Free-model demo</b>Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<div style=\"margin-top:18px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center\"><a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\" style=\"padding:10px 16px;border-radius:999px;background:linear-gradient(135deg,#0a84ff,#5e5ce6);color:#fff;font-weight:600;font-size:14px;text-decoration:none\">More live demos</a><a href=\"https://saizul.com/contact/\" target=\"_blank\" style=\"padding:10px 16px;border-radius:999px;background:#fff;border:1px solid #d5ddea;color:#0f1b2d;font-weight:600;font-size:14px;text-decoration:none\">Build this for my business</a></div><p style=\"margin-top:14px;font-size:12px;color:#8a97aa;text-align:center;line-height:1.55\">Built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by Saizul Amin. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\nconst ctx = $input.first().json.ctx || {};\nconst CATS = {\"ux_ui\": \"UX/UI design\", \"frontend\": \"Front-end pages\", \"backend\": \"Back-end / database\", \"integration\": \"Third-party integration\", \"ai\": \"AI assistant / chatbot\", \"automation\": \"Workflow automation\", \"mobile\": \"Mobile app\", \"reporting\": \"Dashboard / reporting\", \"content_seo\": \"Content + SEO setup\", \"training\": \"Training + handover\", \"custom\": \"Other / custom\"}, HRS = {\"ux_ui\": [10, 24, 48], \"frontend\": [12, 28, 56], \"backend\": [12, 32, 64], \"integration\": [8, 20, 40], \"ai\": [12, 30, 60], \"automation\": [6, 16, 32], \"mobile\": [24, 56, 110], \"reporting\": [8, 20, 40], \"content_seo\": [6, 14, 28], \"training\": [4, 8, 16], \"custom\": [10, 24, 48]};\nconst R = ctx.req, mult = ctx.rush ? 1.2 : 1, rate = ctx.rate, cur = ctx.currency;\nconst lines = R.features.map(x => { const h = HRS[x.category][{ S: 0, M: 1, L: 2 }[x.size]]; return { feature: x.feature, category: x.category, category_label: CATS[x.category], size: x.size, must_have: x.must_have, hours: h, cost: h * rate * mult }; });\nconst build = lines.reduce((a, l) => a + l.hours, 0);\nconst qaH = Math.round(build * 0.15), pmH = Math.round(build * 0.10), discH = 16, depH = 10;\nconst large = lines.filter(l => l.size === 'L').length, contPct = Math.min(20, 10 + 2 * large);\nconst extras = [{ label: 'Discovery + planning workshop', hours: discH }, { label: 'QA, testing + client UAT (15%)', hours: qaH }, { label: 'Project management (10%)', hours: pmH }, { label: 'Deployment + launch', hours: depH }].map(x => Object.assign(x, { cost: x.hours * rate * mult }));\nconst sub = lines.reduce((a, l) => a + l.cost, 0) + extras.reduce((a, x) => a + x.cost, 0);\nextras.push({ label: 'Contingency (' + contPct + '%)' + (ctx.rush ? ' · rush +20% already in rates' : ''), hours: 0, cost: sub * contPct / 100 });\nconst step = cur === 'USD' ? 10 : 500, rnd = v => Math.round(v / step) * step;\nlines.forEach(l => l.cost = rnd(l.cost)); extras.forEach(x => x.cost = rnd(x.cost));\nconst total = lines.reduce((a, l) => a + l.cost, 0) + extras.reduce((a, x) => a + x.cost, 0);\nconst hours = build + qaH + pmH + discH + depH;\nconst hc = c => lines.filter(l => c.includes(l.category)).reduce((a, l) => a + l.hours, 0), wk = (h, cap) => Math.max(1, Math.ceil(h / (cap || 60)));\nconst des = wk(hc(['ux_ui']) + 8), bld = wk(hc(['frontend', 'backend', 'mobile', 'custom', 'content_seo'])), integ = wk(hc(['integration', 'ai', 'automation', 'reporting'])), qaw = wk(qaH, 40);\nconst bStart = 1 + Math.ceil(des / 2), iStart = bStart + Math.floor(bld / 2), endB = Math.max(bStart + bld, iStart + integ);\nconst phases = [{ name: 'Discovery', start: 0, weeks: 1 }, { name: 'UX/UI design', start: 1, weeks: des }, { name: 'Build', start: bStart, weeks: bld }, { name: 'Integrations + AI', start: iStart, weeks: integ }, { name: 'QA + UAT', start: endB, weeks: qaw }, { name: 'Launch + training', start: endB + qaw, weeks: 1 }];\nconst weeks = endB + qaw + 1;\nconst addDays = d => new Date(Date.parse(ctx.today) + d * 86400e3).toISOString().slice(0, 10);\nconst launch = addDays(weeks * 7 + 3);\nlet feasible = true, deadline_note = 'Estimated launch around ' + launch + ' if we start within 3 working days.';\nif (R.deadline) { feasible = launch <= R.deadline; deadline_note = feasible ? 'Estimated launch ' + launch + ', before the requested date ' + R.deadline + '.' : 'Requested date ' + R.deadline + ' is earlier than the estimated launch ' + launch + ': phase the optional features after launch or choose rush delivery.'; }\nconst ms = [['Project start (on signing)', 'Week 1', 30], ['Design approval', 'Week ' + (1 + des), 30], ['UAT sign-off', 'Week ' + (endB + qaw), 30], ['Launch + handover', 'Week ' + weeks, 10]];\nlet acc = 0; const milestones = ms.map(([name, when, pct], i) => { const amount = i < ms.length - 1 ? rnd(total * pct / 100) : total - acc; acc += amount; return { name, when, pct, amount }; });\nctx.est = { currency: cur, rate, rate_note: cur + ' ' + rate.toLocaleString('en-US') + '/hour blended' + (ctx.rush ? ' x 1.2 rush' : ''), lines, extras, total, hours, weeks, phases, milestones, feasible, deadline_note, launch };\nconst forAi = lines.map((l, i) => ({ i, feature: l.feature, category: l.category_label, size: l.size, notes: (R.features[i] || {}).notes }));\nconst prompt = `You write the scope section of a software proposal for ${ctx.client}. Project: ${R.project_title}. Summary: ${R.summary}. Integrations: ${R.integrations.join(', ')}. Timeline: ${weeks} weeks.\nFeature lines: ${JSON.stringify(forAi)}.\nDo NOT mention any price, hours or currency. Return: deliverables (one item per line: {i, text} where text lists concrete deliverables in max 18 words), risks (3-5 items {risk, mitigation}), assumptions (4-6 short items, include who provides content, API access and third-party accounts), out_of_scope (3-5 short items).`;\nconst _jp = prompt + \"\\n\\nReturn ONLY one valid JSON object, no markdown, no extra text, with exactly this shape: {\\\"deliverables\\\": [{\\\"i\\\": number, \\\"text\\\": string}, ...], \\\"risks\\\": [{\\\"risk\\\": string, \\\"mitigation\\\": string}, ...], \\\"assumptions\\\": [string, ...], \\\"out_of_scope\\\": [string, ...]}\";\nconst gbody = { model: \"openai/gpt-oss-20b\", temperature: 0.3, reasoning_effort: 'low', max_completion_tokens: 4000, messages: [{ role: 'user', content: _jp }] };\ngbody.response_format = { type: 'json_object' };\n\nreturn [{ json: { ctx, gbody } }];"
+      },
+      "id": "9eb27a64-191b-50f6-9c64-57546f824ef3",
+      "name": "Brief",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.gbody) }}",
+        "options": {
+          "timeout": 150000
+        }
+      },
+      "id": "0ab19c9a-885a-5668-a692-df348ce791a8",
+      "name": "Free LLM (Groq gpt-oss → OpenRouter :free)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "GROQ_CREDENTIAL_ID",
+          "name": "Groq"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify(Object.assign({}, $('Brief').item.json.gbody, { model: 'nvidia/nemotron-3-ultra-550b-a55b:free', tools: undefined, reasoning_effort: undefined, max_completion_tokens: undefined, max_tokens: 4000 })) }}",
+        "options": {
+          "timeout": 150000
+        }
+      },
+      "id": "e2ce725f-1a7c-5bad-b46f-880155109746",
+      "name": "Free LLM (Groq gpt-oss → OpenRouter :free) · fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        200
+      ],
+      "credentials": {
+        "openRouterApi": {
+          "id": "OPENROUTER_CREDENTIAL_ID",
+          "name": "OpenRouter"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 8000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#fff;border:1px solid #e6ebf3;border-radius:18px;padding:18px 20px;margin:14px 0;text-align:left;box-shadow:0 12px 32px -20px rgba(16,40,90,.28);color:#2b3a52;line-height:1.55\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 8px;font-size:16.5px;font-weight:700;letter-spacing:-.01em;color:#0f1b2d;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:7px 0;text-align:left;line-height:1.6;color:#2b3a52\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:8px 0 8px 20px;line-height:1.6;color:#2b3a52\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:5px 12px;border-radius:999px;background:' + c + ';color:#fff;font-size:12.5px;font-weight:650;letter-spacing:.01em;box-shadow:0 6px 16px -8px ' + c + '\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;border-collapse:collapse;font-size:14.5px;text-align:left;margin-top:8px\">' + rows.map(r => '<tr><td style=\"color:#5b6b80;padding:9px 12px 9px 0;vertical-align:top;border-top:1px solid #eef2f7;width:38%\">' + esc(r[0]) + '</td><td style=\"padding:9px 0;border-top:1px solid #eef2f7;color:#0f1b2d;font-weight:600\">' + esc(r[1]) + '</td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto;border:1px solid #e6ebf3;border-radius:14px;margin-top:8px\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13.5px;text-align:left\"><tr style=\"background:#f3f6fb\">' + head.map(h => '<th style=\"padding:10px 12px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#5b6b80;font-weight:650\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:10px 12px;border-top:1px solid #eef2f7;vertical-align:top;color:#0f1b2d\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:22px 0 6px;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,#fffaf0,#fff6e0);border:1px solid #f3d995;font-size:13px;text-align:left;line-height:1.6;color:#6b4e00\"><b style=\"display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#b26a00;margin-bottom:4px\">Free-model demo</b>Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<div style=\"margin-top:18px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center\"><a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\" style=\"padding:10px 16px;border-radius:999px;background:linear-gradient(135deg,#0a84ff,#5e5ce6);color:#fff;font-weight:600;font-size:14px;text-decoration:none\">More live demos</a><a href=\"https://saizul.com/contact/\" target=\"_blank\" style=\"padding:10px 16px;border-radius:999px;background:#fff;border:1px solid #d5ddea;color:#0f1b2d;font-weight:600;font-size:14px;text-decoration:none\">Build this for my business</a></div><p style=\"margin-top:14px;font-size:12px;color:#8a97aa;text-align:center;line-height:1.55\">Built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by Saizul Amin. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\nconst ctx = $('Brief').first().json.ctx; const r = $input.first().json;\nctx.models = (ctx.models || []).concat(String(r.model || 'free model').replace(/^.*\\//, ''));\nconst noMoney = s => String(s || '').replace(/(BDT|USD|Tk\\.?|taka|টাকা|৳|\\$)\\s?[\\d][\\d,.]*(\\s?(lakh|lac|k|thousand|লাখ|হাজার))?/gi, '[see pricing]').replace(/[\\d][\\d,.]*\\s?(lakh|lac|লাখ)\\s?(taka|টাকা)?/gi, '[see pricing]');\nconst g = gjson(r) || {}; const E = ctx.est;\nconst dv = {}; for (const d of arr(g.deliverables)) dv[Number(d.i)] = noMoney(clip(d.text, 200));\nE.lines.forEach((l, i) => l.deliverables = dv[i] || ('Design, build and test: ' + l.feature));\nE.risks = arr(g.risks).slice(0, 5).map(x => ({ risk: noMoney(clip(x.risk, 120)), mitigation: noMoney(clip(x.mitigation, 200)) }));\nE.assumptions = [...new Set(ctx.req.assumptions.concat(arr(g.assumptions)).map(s => noMoney(clip(s, 200))))].slice(0, 8);\nE.out_of_scope = arr(g.out_of_scope).slice(0, 5).map(s => noMoney(clip(s, 160)));\nif (!E.risks.length) E.risks = [{ risk: 'Third-party API access is delayed', mitigation: 'Request credentials in week 1 and build against sandbox accounts first.' }];\nreturn [{ json: { ctx } }];"
+      },
+      "id": "2f6cb034-c776-57de-8e2b-693647ff6055",
+      "name": "Validate + guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Free LLM (Groq gpt-oss → OpenRouter :free)": {
+      "main": [
+        [
+          {
+            "node": "Validate + guard",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Free LLM (Groq gpt-oss → OpenRouter :free) · fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Called by parent workflow": {
+      "main": [
+        [
+          {
+            "node": "Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brief": {
+      "main": [
+        [
+          {
+            "node": "Free LLM (Groq gpt-oss → OpenRouter :free)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Free LLM (Groq gpt-oss → OpenRouter :free) · fallback": {
+      "main": [
+        [
+          {
+            "node": "Validate + guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": []
+}
